@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Default safety deny-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global helpers
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
+    }
+    
+    function incoming() { 
+      return request.resource.data; 
+    }
+    
+    function existing() { 
+      return resource.data; 
+    }
+    
+    function isSignedIn() { 
+      return request.auth != null; 
+    }
+
+    // User Profile Validation
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.theme is string && (data.theme == 'light' || data.theme == 'dark' || data.theme == 'sepia' || data.theme == 'forest' || data.theme == 'nord') &&
+             (data.dailyReminderTime == null || (data.dailyReminderTime is string && data.dailyReminderTime.size() <= 10)) &&
+             (data.displayName == null || (data.displayName is string && data.displayName.size() <= 100)) &&
+             data.keys().hasAll(['userId', 'theme']) && data.keys().size() <= 5;
+    }
+
+    match /users/{userId} {
+      allow read: if isSignedIn() && userId == request.auth.uid;
+      allow create: if isSignedIn() && userId == request.auth.uid && isValidUserProfile(incoming());
+      allow update: if isSignedIn() && userId == request.auth.uid && isValidUserProfile(incoming());
+      allow delete: if false;
+    }
+
+    // Task Validation
+    function isValidTask(data) {
+      return data.id is string && isValidId(data.id) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 200 &&
+             data.description is string && data.description.size() <= 2000 &&
+             data.priority is string && (data.priority == 'low' || data.priority == 'medium' || data.priority == 'high') &&
+             data.dueDate is string && data.dueDate.size() <= 50 &&
+             data.status is string && (data.status == 'pending' || data.status == 'completed') &&
+             (data.category == null || (data.category is string && data.category.size() <= 100)) &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp &&
+             data.keys().hasAll(['id', 'userId', 'title', 'description', 'priority', 'dueDate', 'status', 'createdAt', 'updatedAt']) &&
+             data.keys().size() <= 10;
+    }
+
+    match /users/{userId}/tasks/{taskId} {
+      allow read: if isSignedIn() && userId == request.auth.uid;
+      allow create: if isSignedIn() && userId == request.auth.uid && taskId == incoming().id && isValidTask(incoming()) && incoming().createdAt == request.time;
+      allow update: if isSignedIn() && userId == request.auth.uid && taskId == existing().id && isValidTask(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if isSignedIn() && userId == request.auth.uid;
+    }
+
+    // AI Reminder Validation
+    function isValidAiReminder(data) {
+      return data.id is string && isValidId(data.id) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.message is string && data.message.size() <= 10000 &&
+             data.createdAt is timestamp &&
+             data.keys().hasAll(['id', 'userId', 'message', 'createdAt']) && data.keys().size() == 4;
+    }
+
+    match /users/{userId}/aiReminders/{reminderId} {
+      allow read: if isSignedIn() && userId == request.auth.uid;
+      allow create: if isSignedIn() && userId == request.auth.uid && reminderId == incoming().id && isValidAiReminder(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && userId == request.auth.uid;
+    }
+  }
+}

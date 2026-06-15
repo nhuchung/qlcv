@@ -1,0 +1,6 @@
+{
+  "name": "Danh sách công việc cá nhân",
+  "description": "Ứng dụng quản lý công việc cá nhân tối giản với đồng bộ hóa đám mây, lịch biểu tích hợp, thống kê hàng tuần, chế độ Dark Mode và trợ lý nhắc nhở AI thông minh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
